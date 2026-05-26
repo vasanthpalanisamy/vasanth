@@ -1,0 +1,100 @@
+from flask import Flask, render_template, request, redirect, url_for
+import sqlite3
+
+app = Flask(__name__)
+
+# Database Connection
+def connect_db():
+    conn = sqlite3.connect("hospital.db")
+    conn.row_factory = sqlite3.Row
+    return conn
+
+# Create Table
+def create_table():
+    conn = connect_db()
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS patients (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            age INTEGER NOT NULL,
+            gender TEXT NOT NULL,
+            disease TEXT NOT NULL,
+            doctor TEXT NOT NULL
+        )
+    """)
+    conn.commit()
+    conn.close()
+
+create_table()
+
+# Home Page
+@app.route('/')
+def index():
+    conn = connect_db()
+    patients = conn.execute("SELECT * FROM patients").fetchall()
+    conn.close()
+    return render_template("index.html", patients=patients)
+
+# Add Patient
+@app.route('/add', methods=['GET', 'POST'])
+def add_patient():
+    if request.method == 'POST':
+        name = request.form['name']
+        age = request.form['age']
+        gender = request.form['gender']
+        disease = request.form['disease']
+        doctor = request.form['doctor']
+
+        conn = connect_db()
+        conn.execute(
+            "INSERT INTO patients (name, age, gender, disease, doctor) VALUES (?, ?, ?, ?, ?)",
+            (name, age, gender, disease, doctor)
+        )
+        conn.commit()
+        conn.close()
+
+        return redirect(url_for('index'))
+
+    return render_template("add_patient.html")
+
+# Edit Patient
+@app.route('/edit/<int:id>', methods=['GET', 'POST'])
+def edit_patient(id):
+    conn = connect_db()
+
+    if request.method == 'POST':
+        name = request.form['name']
+        age = request.form['age']
+        gender = request.form['gender']
+        disease = request.form['disease']
+        doctor = request.form['doctor']
+
+        conn.execute("""
+            UPDATE patients
+            SET name=?, age=?, gender=?, disease=?, doctor=?
+            WHERE id=?
+        """, (name, age, gender, disease, doctor, id))
+
+        conn.commit()
+        conn.close()
+
+        return redirect(url_for('index'))
+
+    patient = conn.execute("SELECT * FROM patients WHERE id=?", (id,)).fetchone()
+    conn.close()
+
+    return render_template("edit_patient.html", patient=patient)
+
+# Delete Patient
+@app.route('/delete/<int:id>')
+def delete_patient(id):
+    conn = connect_db()
+    conn.execute("DELETE FROM patients WHERE id=?", (id,))
+    conn.commit()
+    conn.close()
+
+    return redirect(url_for('index'))
+
+# Run App
+if __name__ == '__main__':
+    app.run(debug=True)
